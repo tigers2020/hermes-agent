@@ -111,9 +111,18 @@ def _cmd_status(args) -> int:
         f"{'' if curator.get_consolidate() else ' (prune-only; LLM merge pass opt-in)'}"
     )
 
-    rows = skill_usage.curated_report()
+    rows = [
+        row
+        for row in skill_usage.curated_report()
+        if row.get("state") != skill_usage.STATE_ARCHIVED
+    ]
+    archived_count = len(skill_usage.list_archived_skill_names())
     if not rows:
-        print("\nno curator-managed skills")
+        print("\nno curator-managed live skills")
+        print(
+            f"  {'archived':10s} {archived_count} "
+            "(recoverable on disk; excluded from live total)"
+        )
         _print_unmanaged_summary()
         return 0
 
@@ -132,11 +141,15 @@ def _cmd_status(args) -> int:
         elif prov == "bundled":
             bundled_count += 1
 
-    print(f"\ncurator-managed skills: {len(rows)} total  "
+    print(f"\ncurator-managed live skills: {len(rows)} total  "
           f"(agent-created={agent_count}  bundled={bundled_count})")
-    for state_name in ("active", "stale", "archived"):
+    for state_name in ("active", "stale"):
         bucket = by_state.get(state_name, [])
         print(f"  {state_name:10s} {len(bucket)}")
+    print(
+        f"  {'archived':10s} {archived_count} "
+        "(recoverable on disk; excluded from live total)"
+    )
 
     if pinned:
         print(f"\npinned ({len(pinned)}): {', '.join(pinned)}")

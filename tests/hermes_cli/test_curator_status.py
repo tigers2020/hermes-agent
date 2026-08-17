@@ -124,3 +124,24 @@ def test_list_unmanaged_itemizes_and_explains(curator_status_env):
     assert "curator adopt" in out
 
 
+def test_status_counts_recoverable_archives_on_disk(curator_status_env):
+    """Status must agree with list-archived about recoverable archive count."""
+    env = curator_status_env
+    env["make_skill"]("managed-one")
+    env["skill_usage"].mark_agent_created("managed-one")
+    # Simulate a stale/inconsistent telemetry row that says archived while the
+    # live directory still exists. Status must not count it as a live skill.
+    env["skill_usage"].set_state("managed-one", env["skill_usage"].STATE_ARCHIVED)
+    archive = env["skills"] / ".archive" / "archived-one"
+    archive.mkdir(parents=True)
+    (archive / "SKILL.md").write_text(
+        "---\nname: archived-one\ndescription: archived test\n---\n",
+        encoding="utf-8",
+    )
+
+    out = _capture_status(env["curator_cli"])
+
+    assert "no curator-managed live skills" in out
+    assert "archived   1 (recoverable on disk; excluded from live total)" in out
+
+
